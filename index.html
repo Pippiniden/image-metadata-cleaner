@@ -7,55 +7,82 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>画像メタデータ一括削除ツール</title>
 <style>
-:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif}
-body{max-width:900px;margin:32px auto;padding:0 18px 48px;line-height:1.6}
-h1{font-size:1.55rem;margin-bottom:6px}
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;--accent:#2684ff;--line:#8884}
+body{max-width:900px;margin:28px auto;padding:0 18px 48px;line-height:1.6}
+h1{font-size:1.5rem;margin-bottom:4px}
 .sub{color:GrayText;margin-top:0}
-#drop{border:2px dashed #888;border-radius:14px;padding:34px 18px;text-align:center;margin:22px 0;cursor:pointer}
-#drop:focus-visible{outline:3px solid #2684ff;outline-offset:2px}
-#drop.over{border-color:#2684ff;background:color-mix(in srgb,#2684ff 9%,transparent)}
-button{border:1px solid #888;border-radius:8px;padding:9px 14px;background:ButtonFace;color:ButtonText;cursor:pointer;font:inherit}
-button.primary{border-color:#2684ff;background:#2684ff;color:#fff}
-button.small{padding:3px 9px;font-size:.85em}
+#drop{border:2px dashed #888;border-radius:14px;padding:28px 18px;text-align:center;margin:18px 0 12px;cursor:pointer;transition:background .15s,border-color .15s}
+#drop:hover{border-color:var(--accent)}
+#drop:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#drop .big{font-size:1.1rem;font-weight:600}
+#drop .hint{color:GrayText;font-size:.9em;margin-top:4px}
+kbd{border:1px solid #8888;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:inherit;font-size:.85em}
+body.dragging::after{content:"ここにドロップして追加";position:fixed;inset:10px;border:3px dashed var(--accent);border-radius:16px;
+  background:color-mix(in srgb,Canvas 80%,transparent);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:600;pointer-events:none;z-index:10}
+button{border:1px solid #888;border-radius:8px;padding:8px 14px;background:ButtonFace;color:ButtonText;cursor:pointer;font:inherit}
+button.primary{border-color:var(--accent);background:var(--accent);color:#fff}
+button.small{padding:3px 10px;font-size:.85em}
+button.icon{padding:3px 8px;font-size:.85em;line-height:1.2}
 button:disabled{opacity:.45;cursor:not-allowed}
-.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.opts{margin:0 0 14px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.controls .spacer{flex:1}
+.opts{display:flex;gap:6px 22px;flex-wrap:wrap;margin:0 0 6px}
 .opts label{cursor:pointer}
-#list{padding:0;list-style:none}
-#list li{display:flex;gap:12px;align-items:center;border-bottom:1px solid #8885;padding:10px 2px;flex-wrap:wrap}
-.name{flex:1;min-width:180px;overflow-wrap:anywhere}
-.status{color:GrayText;font-size:.9em}
-.warn{color:#d97706;font-weight:600;font-size:.9em}
-.fail{color:#dc2626;font-size:.9em}
-.actions{display:flex;gap:8px;align-items:center}
+#list{padding:0;margin:8px 0;list-style:none}
+#list li{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 2px}
+#list li.error{background:color-mix(in srgb,#dc2626 6%,transparent)}
+.thumb{width:56px;height:56px;flex:none;border-radius:6px;object-fit:cover;background:#8882}
+.info{flex:1;min-width:0}
+.name{font-weight:500;overflow-wrap:anywhere}
+.status{color:GrayText;font-size:.85em}
+.warn{color:#d97706;font-weight:600;font-size:.85em}
+.fail{color:#dc2626;font-size:.85em}
+.ok{color:#16a34a}
+.actions{display:flex;gap:6px;align-items:center;flex:none}
+@media (max-width:560px){#list li{flex-wrap:wrap}.actions{width:100%;justify-content:flex-end}}
+#bar{width:100%;height:6px;margin:4px 0}
+#summary{margin:6px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:10px;
+  box-shadow:0 4px 16px #0004;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw}
+#toast.show{opacity:1}
+#toast.bad{background:#b91c1c}
 a{color:LinkText}
 .note{font-size:.9em;color:GrayText}
+details{margin-top:22px}
+summary{cursor:pointer}
 </style>
 </head>
 <body>
 <h1>画像メタデータ一括削除ツール</h1>
 <p class="sub">画像を端末内だけで処理し、結果をまとめて保存できます。画像データはどこにも送信されません。</p>
 
-<div id="drop" tabindex="0" role="button" aria-label="画像を選択またはドロップ">
-<strong>画像をここにドラッグ＆ドロップ</strong><br>
-またはクリックしてファイルを選択
+<div id="drop" tabindex="0" role="button" aria-label="画像を選択、ドロップ、または貼り付け">
+<div class="big">画像をドラッグ＆ドロップ ／ クリックして選択</div>
+<div class="hint"><kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは<kbd>⌘</kbd>+<kbd>V</kbd>）でクリップボードの画像も貼り付けられます</div>
 <input id="picker" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif" multiple hidden>
 </div>
 
 <div class="opts">
-<label><input type="checkbox" id="keepOri" checked> 写真の向き（Orientation）だけは残す</label>
-<p class="note">EXIFを丸ごと消すと、スマホで縦に撮った写真が横向きに表示されることがあります。これは「向き」だけを残す設定です（撮影日時・機種・位置情報などは残りません）。</p>
+<label><input type="checkbox" id="autoRun" checked> 追加したらすぐ処理する</label>
+<label title="EXIFを丸ごと消すと、スマホで縦に撮った写真が横向きに表示されることがあります。撮影日時・機種・位置情報などは残りません。"><input type="checkbox" id="keepOri" checked> 写真の向き（Orientation）だけは残す</label>
 </div>
 
 <div class="controls">
-<button id="clean" class="primary" disabled>選択画像を一括処理</button>
-<button id="dl" disabled>結果をダウンロード</button>
+<button id="pasteBtn" hidden>📋 クリップボードから追加</button>
+<button id="clean" class="primary" disabled>処理する</button>
+<span class="spacer"></span>
+<button id="dl" class="primary" disabled>保存</button>
 <button id="clear" disabled>一覧をクリア</button>
 </div>
-<ul id="list"></ul>
+<progress id="bar" hidden></progress>
 <p id="summary" aria-live="polite"></p>
+<ul id="list"></ul>
+<div id="toast" role="status" aria-live="polite"></div>
 <noscript><p class="fail">このツールはJavaScriptが必要です。</p></noscript>
 
+<details>
+<summary class="note">対応形式・処理内容・注意事項</summary>
 <p class="note">
 対応形式：JPEG / PNG / WebP / GIF（形式は拡張子ではなくファイルの中身で判定します）。
 PNGはアルファチャンネルの隠し情報を除去するため画像データを再圧縮します（画素のRGB値は維持）。JPEG・WebP・GIFは従来どおり画像データを保持します。色の再現に必要なICCプロファイルは残します。
@@ -67,9 +94,16 @@ PNGはアルファチャンネルの隠し情報を除去するため画像デ�
 <li>GIF：コメント・XMP・不明なアプリケーション拡張を除去（アニメーション情報は保持）</li>
 </ul>
 <p class="note">
+「写真の向きだけは残す」：EXIFを丸ごと消すと、スマホで縦に撮った写真が横向きに表示されることがあります。これは「向き」だけを残す設定です（撮影日時・機種・位置情報などは残りません）。
+</p>
+<p class="note">
+「コピー」：処理済み画像をPNGとしてクリップボードへコピーします。PNG以外の画像はブラウザ内でPNGに変換してコピーするため、アニメーションは最初のコマだけになります（ファイルとして保存する場合は元の形式のままです）。
+</p>
+<p class="note">
 注意：PNGのアルファLSB除去は8bit・非インターレースのRGBA/グレースケール+アルファに対応します。それ以外のアルファ付きPNGとアルファ付きアニメーションPNGは安全のため処理を中止します。未知の形式で埋め込まれた情報までは判定できない場合があります。重要な画像は処理後の結果を別のツールで確認してください。
 HEIC / AVIF / TIFF などは未対応です。
 </p>
+</details>
 
 <script id="core">
 'use strict';
@@ -498,122 +532,257 @@ function uniqueName(name,used){
 <script>
 /* ===== UI ===== */
 const $=id=>document.getElementById(id);
-const picker=$('picker'), drop=$('drop'), list=$('list'), summary=$('summary'), keepOri=$('keepOri');
-const cleanBtn=$('clean'), dlBtn=$('dl'), clearBtn=$('clear');
+const picker=$('picker'), drop=$('drop'), list=$('list'), summary=$('summary'), keepOri=$('keepOri'), autoRun=$('autoRun');
+const cleanBtn=$('clean'), dlBtn=$('dl'), clearBtn=$('clear'), pasteBtn=$('pasteBtn'), bar=$('bar'), toastEl=$('toast');
 const MIME={jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif'};
 const IMG_EXT=/\.(jpe?g|png|webp|gif|heic|heif|avif|tiff?|bmp)$/i;
-let items=[], busy=false, nextId=1, dlUrl=null, dlName='';
+const EXT_OF={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/gif':'.gif'};
+const canCopy=!!(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem);
+const canRead=!!(navigator.clipboard&&navigator.clipboard.read);
+// status: pending | working | done | error
+let items=[], busy=false, nextId=1, settingsGen=0, pasteCount=0;
 
-const kb=n=>(n/1024).toFixed(1)+' KB';
+const kb=n=>n<1024*1024?(n/1024).toFixed(1)+' KB':(n/1024/1024).toFixed(2)+' MB';
 function mk(tag,cls,text){const e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined) e.textContent=text; return e;}
 
+/* ---- 設定の保存（端末内のlocalStorageのみ） ---- */
+function loadPref(el,key){ try{const v=localStorage.getItem(key); if(v!==null) el.checked=v==='1';}catch(e){} }
+function savePref(el,key){ try{localStorage.setItem(key,el.checked?'1':'0');}catch(e){} }
+loadPref(keepOri,'imc.keepOri'); loadPref(autoRun,'imc.autoRun');
+
+/* ---- トースト ---- */
+let toastTimer=0;
+function toast(msg,bad){
+  toastEl.textContent=msg; toastEl.classList.toggle('bad',!!bad); toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.classList.remove('show'),bad?4000:2200);
+}
+
+/* ---- 行の表示 ---- */
 function statusText(it){
-  if(it.error) return '';
-  if(it.working) return '処理中…';
-  if(!it.result) return '未処理';
-  const r=it.result, t=[`処理済み ${kb(it.blob.size)}`];
+  if(it.status==='working') return '処理中…';
+  if(it.status==='pending') return '未処理（'+kb(it.file.size)+'）';
+  if(it.status==='error') return kb(it.file.size);
+  const r=it.result, t=[`${kb(it.file.size)} → ${kb(it.blob.size)}`];
   t.push(r.removed.length?'除去: '+r.removed.join('、'):'除去対象なし');
   if(r.orientationKept) t.push('向きのみ保持');
   if(r.alphaLSBCleared) t.push('アルファLSBを正規化');
   return t.join(' ／ ');
 }
 function updateRow(it){
-  it.statusEl.textContent=statusText(it);
-  it.failEl.textContent=it.error?'失敗：'+it.error:'';
-  it.warnEl.textContent=it.result?[it.result.gps?'⚠ 位置情報あり→除去済み':'',it.result.verified?'':'⚠ 再検証で差異あり'].filter(Boolean).join(' '):'';
-  it.linkEl.hidden=!it.result;
-  if(it.result){it.linkEl.href=it.url; it.linkEl.download=it.outName;}
-  it.rmEl.disabled=busy;
+  if(!it.li) return;
+  const done=it.status==='done';
+  it.li.classList.toggle('error',it.status==='error');
+  it.statusEl.textContent=(done?'✓ ':'')+statusText(it);
+  it.statusEl.classList.toggle('ok',done&&it.result.verified);
+  it.failEl.textContent=it.status==='error'?'失敗：'+it.error:'';
+  it.warnEl.textContent=done?[it.result.gps?'⚠ 位置情報あり→除去済み':'',it.result.verified?'':'⚠ 再検証で差異あり'].filter(Boolean).join(' '):'';
+  it.saveEl.hidden=!done;
+  it.copyEl.hidden=!done||!canCopy;
+  if(done&&it.result.type!=='png') it.copyEl.title='PNGに変換してクリップボードへコピー（アニメーションは最初のコマのみ）';
+  else it.copyEl.title='クリップボードへコピー';
 }
 function buildRow(it){
   const li=mk('li');
-  it.statusEl=mk('span','status'); it.warnEl=mk('span','warn'); it.failEl=mk('span','fail');
-  it.linkEl=mk('a',null,'保存'); it.linkEl.hidden=true;
-  it.rmEl=mk('button','small','削除'); it.rmEl.addEventListener('click',()=>removeItem(it.id));
-  const act=mk('span','actions'); act.append(it.linkEl,it.rmEl);
-  li.append(mk('span','name',it.file.name),mk('span','status',kb(it.file.size)),it.statusEl,it.warnEl,it.failEl,act);
-  updateRow(it); return li;
+  const img=mk('img','thumb'); img.alt=''; img.loading='lazy'; img.decoding='async';
+  img.addEventListener('error',()=>{img.removeAttribute('src');},{once:true});
+  img.src=it.thumbUrl;
+  it.statusEl=mk('div','status'); it.warnEl=mk('div','warn'); it.failEl=mk('div','fail');
+  const info=mk('div','info'); info.append(mk('div','name',it.file.name),it.statusEl,it.warnEl,it.failEl);
+  it.copyEl=mk('button','small','コピー'); it.copyEl.addEventListener('click',()=>copyItem(it));
+  it.saveEl=mk('button','small','保存'); it.saveEl.addEventListener('click',()=>startDownload(it.url,it.outName));
+  const rm=mk('button','icon','✕'); rm.title='一覧から外す'; rm.setAttribute('aria-label',it.file.name+' を一覧から外す');
+  rm.addEventListener('click',()=>removeItem(it.id));
+  const act=mk('div','actions'); act.append(it.copyEl,it.saveEl,rm);
+  li.append(img,info,act);
+  it.li=li; updateRow(it); return li;
+}
+function counts(){
+  const c={pending:0,working:0,done:0,error:0,gps:0};
+  for(const it of items){ c[it.status]++; if(it.status==='done'&&it.result.gps) c.gps++; }
+  return c;
+}
+function updateControls(){
+  const c=counts();
+  const todo=c.pending+c.error;
+  cleanBtn.disabled=busy||!todo;
+  cleanBtn.textContent=c.error&&!c.pending?`失敗した ${c.error} 件を再試行`:'処理する';
+  cleanBtn.hidden=autoRun.checked&&!c.error;
+  clearBtn.disabled=!items.length;
+  dlBtn.disabled=busy||!c.done;
+  dlBtn.textContent=c.done>1?`すべて保存（ZIP・${c.done} 件）`:'保存';
+  bar.hidden=!busy;
+  if(busy){
+    const total=items.length, fin=c.done+c.error;
+    bar.max=total; bar.value=fin;
+    summary.textContent=`処理中… ${fin} / ${total}`;
+  }else if(!items.length){
+    summary.textContent='';
+  }else{
+    const t=[`${items.length} 件`];
+    if(c.done) t.push(`処理済み ${c.done} 件`+(c.gps?`（うち位置情報あり ${c.gps} 件）`:''));
+    if(c.error) t.push(`失敗 ${c.error} 件`);
+    if(c.pending) t.push(`未処理 ${c.pending} 件`);
+    summary.textContent=t.join(' ／ ')+(c.done&&!c.pending?' — 「保存」で書き出せます':'');
+  }
 }
 function render(){
-  list.replaceChildren(...items.map(buildRow));
-  const done=items.filter(x=>x.result).length;
-  cleanBtn.disabled=busy||!items.some(x=>!x.result);
-  clearBtn.disabled=busy||!items.length;
-  dlBtn.disabled=busy||!dlUrl;
-  if(!busy) summary.textContent=items.length?`${items.length} 件の画像を選択中（処理済み ${done} 件）`:'';
+  list.replaceChildren(...items.map(it=>it.li||buildRow(it)));
+  updateControls();
 }
 
-function revoke(it){ if(it.url){URL.revokeObjectURL(it.url); it.url=null;} }
-function dropDownload(){ if(dlUrl){URL.revokeObjectURL(dlUrl); dlUrl=null;} }
-function resetResults(){
-  for(const it of items){revoke(it); it.result=null; it.blob=null; it.error=null;}
-  dropDownload();
-}
-function addFiles(incoming){
-  if(busy) return;
-  for(const f of incoming){
-    if(!(f.type.startsWith('image/')||IMG_EXT.test(f.name))) continue;
+/* ---- 追加・削除 ---- */
+function releaseOutput(it){ if(it.url){URL.revokeObjectURL(it.url); it.url=null;} it.blob=null; it.result=null; }
+function releaseAll(it){ releaseOutput(it); if(it.thumbUrl){URL.revokeObjectURL(it.thumbUrl); it.thumbUrl=null;} }
+function addFiles(incoming,fromPaste){
+  let added=0, skipped=0;
+  for(let f of incoming){
+    if(!(f.type.startsWith('image/')||IMG_EXT.test(f.name))){ skipped++; continue; }
+    if(fromPaste&&(!f.name||/^image\.\w+$/i.test(f.name))){
+      // クリップボードの画像は名前が無い/「image.png」固定なので区別しやすい名前にする
+      pasteCount++;
+      f=new File([f],`clipboard_${pasteCount}${EXT_OF[f.type]||''}`,{type:f.type,lastModified:f.lastModified});
+    }
     if(items.some(x=>x.file.name===f.name&&x.file.size===f.size&&x.file.lastModified===f.lastModified)) continue;
-    items.push({id:nextId++,file:f,result:null,blob:null,url:null,error:null,working:false});
+    items.push({id:nextId++,file:f,status:'pending',result:null,blob:null,url:null,error:null,
+      thumbUrl:URL.createObjectURL(f),li:null});
+    added++;
   }
-  dropDownload(); render();
+  render();
+  if(skipped&&!added) toast('画像ファイルが見つかりませんでした',true);
+  else if(skipped) toast(`${added} 件追加しました（画像以外の ${skipped} 件は除外）`);
+  else if(added&&fromPaste) toast(`クリップボードから ${added} 件追加しました`);
+  if(added&&autoRun.checked) processQueue();
+  return added;
 }
 function removeItem(id){
-  if(busy) return;
-  const it=items.find(x=>x.id===id); if(it) revoke(it);
-  items=items.filter(x=>x.id!==id); dropDownload(); render();
+  const it=items.find(x=>x.id===id); if(!it) return;
+  releaseAll(it); items=items.filter(x=>x!==it); render();
 }
-function startDownload(url,name){
-  const a=mk('a'); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();
-}
+function clearAll(){ items.forEach(releaseAll); items=[]; render(); }
 
-drop.addEventListener('click',()=>picker.click());
-drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker.click();}});
-picker.addEventListener('change',()=>{addFiles(picker.files);picker.value='';});
-for(const ev of ['dragenter','dragover']) drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');});
-for(const ev of ['dragleave','drop']) drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');});
-drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
-clearBtn.addEventListener('click',()=>{if(busy)return; resetResults(); items=[]; render();});
-keepOri.addEventListener('change',()=>{ if(busy)return; if(items.some(x=>x.result)){resetResults(); render(); summary.textContent='設定を変えたため、処理結果をリセットしました。もう一度処理してください。';} });
-dlBtn.addEventListener('click',()=>{ if(dlUrl) startDownload(dlUrl,dlName); });
-
-cleanBtn.addEventListener('click',async()=>{
+/* ---- 処理キュー（処理中でも追加・削除可能） ---- */
+async function processQueue(){
   if(busy) return;
-  busy=true; cleanBtn.disabled=clearBtn.disabled=dlBtn.disabled=true; items.forEach(updateRow);
-  const targets=items.filter(x=>!x.result), keep=keepOri.checked;
-  let n=0;
-  for(const it of targets){
-    n++; summary.textContent=`処理中… ${n} / ${targets.length}`;
-    it.working=true; it.error=null; updateRow(it);
+  busy=true;
+  for(const it of items) if(it.status==='error'){it.status='pending'; it.error=null; updateRow(it);}
+  updateControls();
+  let it;
+  while((it=items.find(x=>x.status==='pending'))){
+    const gen=settingsGen;
+    it.status='working'; updateRow(it); updateControls();
     try{
-      const res=await processImage(await it.file.arrayBuffer(),{keepOrientation:keep});
+      const res=await processImage(await it.file.arrayBuffer(),{keepOrientation:keepOri.checked});
+      if(!items.includes(it)) continue;                       // 処理中に一覧から外された
+      if(gen!==settingsGen){ it.status='pending'; continue; }  // 処理中に設定が変わった
       it.crc=crc32(res.data); it.size=res.data.length;
       it.blob=new Blob([res.data],{type:MIME[res.type]});     // 以降はBlobだけ保持してメモリを節約
       it.url=URL.createObjectURL(it.blob);
       it.outName=outputName(it.file.name,res.type);
-      delete res.data; it.result=res;
-    }catch(e){ it.error=e.message||String(e); }
-    it.working=false; updateRow(it);
+      delete res.data; it.result=res; it.status='done';
+    }catch(e){
+      if(!items.includes(it)) continue;
+      it.status='error'; it.error=e.message||String(e);
+    }
+    updateRow(it); updateControls();
     await new Promise(r=>setTimeout(r,0));
   }
-  busy=false;
-  const done=items.filter(x=>x.result), failed=items.filter(x=>x.error).length;
-  dropDownload();
-  if(done.length){
-    try{
-      if(done.length===1){
-        dlUrl=URL.createObjectURL(done[0].blob); dlName=done[0].outName;
-      }else{
-        const used=new Set();
-        const zip=zipBlob(done.map(it=>({name:uniqueName(it.outName,used),data:it.blob,size:it.size,crc:it.crc})));
-        dlUrl=URL.createObjectURL(zip); dlName='cleaned_images.zip';
-      }
-      render();
-      const gps=done.filter(x=>x.result.gps).length;
-      summary.textContent=`処理完了：成功 ${done.length} 件 / 失敗 ${failed} 件`+(gps?`（うち位置情報あり ${gps} 件）`:'')
-        +'。保存するには「結果をダウンロード」を押してください。';
-    }catch(e){ render(); summary.textContent='保存用ファイルの作成に失敗しました：'+e.message; }
-  }else{ render(); summary.textContent=`処理できる画像がありません。失敗 ${failed} 件。`; }
+  busy=false; updateControls();
+}
+
+/* ---- 保存 ---- */
+function startDownload(url,name){
+  const a=mk('a'); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();
+}
+function downloadAll(){
+  const done=items.filter(x=>x.status==='done');
+  if(!done.length) return;
+  if(done.length===1){ startDownload(done[0].url,done[0].outName); return; }
+  try{
+    const used=new Set();
+    const zip=zipBlob(done.map(it=>({name:uniqueName(it.outName,used),data:it.blob,size:it.size,crc:it.crc})));
+    const url=URL.createObjectURL(zip);
+    startDownload(url,'cleaned_images.zip');
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(e){ toast('保存用ファイルの作成に失敗しました：'+e.message,true); }
+}
+
+/* ---- クリップボード ---- */
+async function toPngBlob(blob){
+  const bmp=await createImageBitmap(blob);
+  const c=document.createElement('canvas'); c.width=bmp.width; c.height=bmp.height;
+  c.getContext('2d').drawImage(bmp,0,0); bmp.close&&bmp.close();
+  return new Promise((ok,ng)=>c.toBlob(b=>b?ok(b):ng(Error('PNGへの変換に失敗しました')),'image/png'));
+}
+async function copyItem(it){
+  if(it.status!=='done') return;
+  try{
+    const png=it.blob.type==='image/png'?Promise.resolve(it.blob):toPngBlob(it.blob);
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+    toast('クリップボードにコピーしました');
+  }catch(e){ toast('コピーできませんでした：'+(e.message||e),true); }
+}
+function filesFromPasteEvent(e){
+  const dt=e.clipboardData; if(!dt) return [];
+  if(dt.files&&dt.files.length) return [...dt.files];
+  const out=[];
+  for(const item of dt.items||[]) if(item.kind==='file'){ const f=item.getAsFile(); if(f) out.push(f); }
+  return out;
+}
+async function pasteViaApi(){
+  try{
+    const clip=await navigator.clipboard.read(), files=[];
+    for(const ci of clip){
+      const t=ci.types.find(x=>x.startsWith('image/'));
+      if(t){ const b=await ci.getType(t); files.push(new File([b],'',{type:t})); }
+    }
+    if(!files.length){ toast('クリップボードに画像がありません',true); return; }
+    addFiles(files,true);
+  }catch(e){
+    toast(e&&e.name==='NotAllowedError'?'クリップボードの読み取りが許可されませんでした。Ctrl+Vで貼り付けてください':'クリップボードを読み取れませんでした：'+(e.message||e),true);
+  }
+}
+
+/* ---- イベント ---- */
+drop.addEventListener('click',()=>picker.click());
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker.click();}});
+picker.addEventListener('change',()=>{addFiles(picker.files);picker.value='';});
+
+// ページのどこにドロップしても追加できるようにする
+let dragDepth=0;
+const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragenter',e=>{ if(!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); drop.classList.add('over'); });
+document.addEventListener('dragover',e=>{ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
+document.addEventListener('dragleave',e=>{ if(!hasFiles(e)) return; if(--dragDepth<=0){dragDepth=0; document.body.classList.remove('dragging'); drop.classList.remove('over');} });
+document.addEventListener('drop',e=>{
+  if(!hasFiles(e)) return;
+  e.preventDefault(); dragDepth=0; document.body.classList.remove('dragging'); drop.classList.remove('over');
+  addFiles(e.dataTransfer.files);
+});
+
+document.addEventListener('paste',e=>{
+  const files=filesFromPasteEvent(e);
+  if(!files.length){ toast('クリップボードに画像がありません',true); return; }
+  e.preventDefault(); addFiles(files,true);
+});
+if(canRead){ pasteBtn.hidden=false; pasteBtn.addEventListener('click',pasteViaApi); }
+
+cleanBtn.addEventListener('click',processQueue);
+dlBtn.addEventListener('click',downloadAll);
+clearBtn.addEventListener('click',clearAll);
+autoRun.addEventListener('change',()=>{ savePref(autoRun,'imc.autoRun'); updateControls(); if(autoRun.checked&&items.some(x=>x.status==='pending')) processQueue(); });
+keepOri.addEventListener('change',()=>{
+  savePref(keepOri,'imc.keepOri');
+  settingsGen++;
+  const had=items.some(x=>x.status!=='pending');
+  for(const it of items){ if(it.status==='done'||it.status==='error'){ releaseOutput(it); it.error=null; it.status='pending'; updateRow(it); } }
+  updateControls();
+  if(!items.length) return;
+  if(autoRun.checked){ processQueue(); if(had) toast('設定を変えたため、もう一度処理しています'); }
+  else if(had) toast('設定を変えたため処理結果をリセットしました。「処理する」を押してください');
+});
+// Ctrl+S / ⌘+S で保存
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'&&!dlBtn.disabled){ e.preventDefault(); downloadAll(); }
 });
 render();
 </script>
